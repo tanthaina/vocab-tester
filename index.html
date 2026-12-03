@@ -42,6 +42,7 @@
                 <button class="mode-btn" id="modeGameBtn">🎮 เกมจับคู่ความจำ</button>
                 <button class="mode-btn" id="modeHangmanBtn">🔤 โหมดสะกดคำ</button>
                 <button class="mode-btn" id="modeSentenceBtn">💬 โหมดแต่งประโยค</button>
+                <button class="mode-btn" id="modeBurgerBtn">🍔 เกมทำเบอร์เกอร์</button>
                 <button class="mode-btn" id="modeWorksheetBtn">📝 โหมดกระดานจับคู่ (Worksheet)</button>
                 <button class="mode-btn active" id="modeImageBtn">ทายจากรูปภาพ (Image Mode)</button>
                 <button class="mode-btn" id="modeWordBtn">ทายจากคำศัพท์ (Word Mode)</button>
@@ -147,6 +148,7 @@
             <div class="ws-header no-print">
                 <h2 style="margin: 0; color: var(--primary);">👩‍🏫 โหมดสอนหน้าชั้นเรียน (Dictionary)</h2>
                 <div style="display: flex; gap: 10px;">
+                    <button class="nav-btn" id="readAllTeachingBtn" onclick="toggleReadAllTeaching()" style="background: var(--primary); color: white;">🔊 อ่านทั้งหมด (วนซ้ำ)</button>
                     <button class="nav-btn" id="toggleTextBtn" onclick="toggleTeachingText()" style="background: #F59E0B; color: white;">👁️ ปิดคำศัพท์</button>
                     <button class="nav-btn" onclick="window.print()">🖨️ พิมพ์</button>
                 </div>
@@ -230,6 +232,10 @@
                         <option value="I see a {word}.">I see a ...</option>
                         <option value="I like to eat {word}.">I like to eat ...</option>
                         <option value="Do you like {word}?">Do you like ...?</option>
+                        <option value="I want a hamburger with {word}.">I want a hamburger with ...</option>
+                        <option value="No {word}, please.">No ..., please.</option>
+                        <option value="I would like a {word}.">I would like a ...</option>
+                        <option value="I don't like {word}.">I don't like ...</option>
                     </select>
                 </div>
             </div>
@@ -256,6 +262,47 @@
                     ถัดไป
                     <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
+            </div>
+        </main>
+
+        <!-- Burger Chef Mode -->
+        <main id="burgerChefApp" style="display: none; padding: 20px 0;">
+            <div class="ws-header no-print">
+                <h2 style="margin: 0; color: #F59E0B;">🍔 เกมทำเบอร์เกอร์ (Burger Chef)</h2>
+                <div style="display: flex; gap: 20px; align-items: center;">
+                    <div style="font-size: 1.5rem; font-weight: 800; color: #EF4444;" id="burgerHearts">
+                        ❤️❤️❤️
+                    </div>
+                    <button class="primary-btn" id="bcNewOrderBtn" style="background: white; border-color: #F59E0B; color: #F59E0B;">🔄 สั่งออเดอร์ใหม่</button>
+                </div>
+            </div>
+            
+            <div class="burger-chef-container">
+                <!-- Customer Order Area -->
+                <div class="bc-order-area">
+                    <div class="bc-speech-bubble" id="bcOrderText">
+                        Click "สั่งออเดอร์ใหม่" to start!
+                    </div>
+                    <button class="tc-speaker" id="bcSpeakOrderBtn" style="font-size: 2rem; cursor: pointer; background: white; border: 2px solid #E5E7EB; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-left: 15px;" title="ฟังเสียง">🔊</button>
+                </div>
+                
+                <!-- Burger Building Area -->
+                <div class="bc-build-area">
+                    <div class="bc-burger-stack" id="bcBurgerStack">
+                        <!-- Bottom Bun is always there -->
+                        <img src="images/hamburger/8.png" alt="Bottom Bun" class="bc-ingredient bc-bun-bottom">
+                    </div>
+                    <button class="primary-btn" id="bcServeBtn" style="margin-top: 30px; font-size: 1.5rem; padding: 15px 40px; background: #10B981; box-shadow: 0 4px 0 #059669; transition: all 0.1s;">🔔 เสิร์ฟอาหาร (Serve)</button>
+                    <div id="bcResultText" style="font-size: 1.5rem; font-weight: bold; margin-top: 15px; height: 35px;"></div>
+                </div>
+                
+                <!-- Ingredient Tray -->
+                <div class="bc-tray-area">
+                    <h3 style="margin-top:0; text-align:center; width: 100%;">ถาดวัตถุดิบ (Tray)</h3>
+                    <div class="bc-ingredients-grid" id="bcIngredientsGrid">
+                        <!-- Injected via JS -->
+                    </div>
+                </div>
             </div>
         </main>
     </div>

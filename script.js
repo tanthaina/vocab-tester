@@ -177,6 +177,11 @@ function loadCategory(categoryId) {
     if (typeof isHangmanMode !== 'undefined' && isHangmanMode) {
         renderHangmanCard();
     }
+
+    // Check if we are in Burger Chef mode and re-render
+    if (typeof isBurgerChefMode !== 'undefined' && isBurgerChefMode) {
+        startBurgerChefGame();
+    }
 }
 
 // Shuffle function
@@ -550,18 +555,21 @@ let isWorksheetMode = false;
 let wsAnswersRevealed = false;
 
 function clearAllModes() {
+    if (typeof stopReadAllTeaching === 'function') stopReadAllTeaching();
     isImageMode = false;
     isWorksheetMode = false;
     isTeachingMode = false;
     isGameMode = false;
     isSentenceMode = false;
     if (typeof isHangmanMode !== 'undefined') isHangmanMode = false;
+    if (typeof isBurgerChefMode !== 'undefined') isBurgerChefMode = false;
 
     const allBtns = [modeImageBtn, modeWordBtn, modeWorksheetBtn];
     if (typeof modeTeachingBtn !== 'undefined') allBtns.push(modeTeachingBtn);
     if (typeof modeGameBtn !== 'undefined') allBtns.push(modeGameBtn);
     if (typeof modeSentenceBtn !== 'undefined') allBtns.push(modeSentenceBtn);
     if (typeof modeHangmanBtn !== 'undefined') allBtns.push(modeHangmanBtn);
+    if (typeof modeBurgerBtn !== 'undefined') allBtns.push(modeBurgerBtn);
     allBtns.forEach(btn => btn && btn.classList.remove('active'));
 
     const allApps = [flashcardApp, worksheetApp];
@@ -569,6 +577,7 @@ function clearAllModes() {
     if (typeof gameApp !== 'undefined') allApps.push(gameApp);
     if (typeof sentenceApp !== 'undefined') allApps.push(sentenceApp);
     if (typeof hangmanApp !== 'undefined') allApps.push(hangmanApp);
+    if (typeof burgerChefApp !== 'undefined') allApps.push(burgerChefApp);
     allApps.forEach(app => app && (app.style.display = 'none'));
 
     mainHeader.querySelector('h1').style.display = 'none';
@@ -693,6 +702,7 @@ modeTeachingBtn.addEventListener('click', () => {
 });
 
 function renderTeachingMode() {
+    stopReadAllTeaching();
     teachingGrid.innerHTML = '';
     const allItems = [...baseDeck];
 
@@ -734,7 +744,103 @@ function toggleTeachingText() {
     }
 }
 
-function speakWord(text) {
+let isReadingAllTeaching = false;
+let teachingReadIndex = 0;
+let teachingRepeatCount = 0;
+let teachingReadTimer = null;
+let teachingReadSessionId = 0;
+
+function toggleReadAllTeaching() {
+    if (isReadingAllTeaching) {
+        stopReadAllTeaching();
+    } else {
+        startReadAllTeaching();
+    }
+}
+
+function startReadAllTeaching() {
+    if (!('speechSynthesis' in window)) {
+        alert("ขออภัย เบราว์เซอร์ของคุณไม่รองรับระบบอ่านออกเสียง");
+        return;
+    }
+    if (!baseDeck || baseDeck.length === 0) return;
+
+    isReadingAllTeaching = true;
+    teachingReadIndex = 0;
+    teachingRepeatCount = 0;
+    teachingReadSessionId++;
+
+    const btn = document.getElementById('readAllTeachingBtn');
+    if (btn) {
+        btn.innerHTML = '⏹️ หยุดอ่าน';
+        btn.style.background = '#EF4444';
+    }
+
+    playCurrentTeachingWord();
+}
+
+function stopReadAllTeaching() {
+    isReadingAllTeaching = false;
+    teachingReadSessionId++;
+    if (teachingReadTimer) {
+        clearTimeout(teachingReadTimer);
+        teachingReadTimer = null;
+    }
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+    }
+    document.querySelectorAll('.teaching-card.speaking').forEach(card => {
+        card.classList.remove('speaking');
+    });
+    const btn = document.getElementById('readAllTeachingBtn');
+    if (btn) {
+        btn.innerHTML = '🔊 อ่านทั้งหมด (วนซ้ำ)';
+        btn.style.background = 'var(--primary)';
+    }
+}
+
+function playCurrentTeachingWord() {
+    if (!isReadingAllTeaching || !isTeachingMode || baseDeck.length === 0) {
+        stopReadAllTeaching();
+        return;
+    }
+
+    const sessionId = teachingReadSessionId;
+    const item = baseDeck[teachingReadIndex];
+    const cards = teachingGrid.querySelectorAll('.teaching-card');
+
+    cards.forEach((card, idx) => {
+        if (idx === teachingReadIndex) {
+            card.classList.add('speaking');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } else {
+            card.classList.remove('speaking');
+        }
+    });
+
+    speakWord(item.en, () => {
+        if (!isReadingAllTeaching || sessionId !== teachingReadSessionId) return;
+
+        teachingRepeatCount++;
+        if (teachingRepeatCount < 2) {
+            teachingReadTimer = setTimeout(() => {
+                playCurrentTeachingWord();
+            }, 500);
+        } else {
+            teachingRepeatCount = 0;
+            teachingReadIndex = (teachingReadIndex + 1) % baseDeck.length;
+            teachingReadTimer = setTimeout(() => {
+                playCurrentTeachingWord();
+            }, 700);
+        }
+    }, true);
+}
+
+function speakWord(text, onEndCallback = null, fromAutoReader = false) {
+    if (!fromAutoReader && isReadingAllTeaching) {
+        stopReadAllTeaching();
+    }
+
     if ('speechSynthesis' in window) {
         // Cancel any ongoing speech
         window.speechSynthesis.cancel();
@@ -753,6 +859,15 @@ function speakWord(text) {
             utterance.voice = enVoice;
         } else {
             utterance.lang = 'en-US';
+        }
+
+        if (typeof onEndCallback === 'function') {
+            utterance.onend = onEndCallback;
+            utterance.onerror = (e) => {
+                if (e.error !== 'interrupted' && e.error !== 'canceled') {
+                    onEndCallback();
+                }
+            };
         }
 
         window.speechSynthesis.speak(utterance);
@@ -1018,34 +1133,6 @@ restoreMainUI = function () {
     originalRestoreMainUI3();
 };
 
-// Text-to-Speech Helper
-function speakWord(text) {
-    if ('speechSynthesis' in window) {
-        // Cancel any ongoing speech
-        window.speechSynthesis.cancel();
-
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'en-US';
-        utterance.rate = 0.9; // Slightly slower for clearer pronunciation
-
-        let voices = window.speechSynthesis.getVoices();
-        if (voices.length === 0 && typeof globalVoices !== 'undefined') voices = globalVoices;
-
-        let enVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Google') || v.name.includes('Siri') || v.name.includes('Samantha')));
-        if (!enVoice) enVoice = voices.find(v => v.lang.startsWith('en'));
-
-        if (enVoice) {
-            utterance.voice = enVoice;
-        } else {
-            utterance.lang = 'en-US';
-        }
-
-        window.speechSynthesis.speak(utterance);
-    } else {
-        alert('เบราว์เซอร์ของคุณไม่รองรับระบบอ่านออกเสียงครับ');
-    }
-}
-
 // Load voices proactively
 if ('speechSynthesis' in window) {
     window.speechSynthesis.onvoiceschanged = function () {
@@ -1229,6 +1316,199 @@ function guessHangmanLetter(letter) {
 
     renderHangmanWord();
     renderHangmanKeyboard();
+}
+
+// --- Burger Chef Mode Logic ---
+const modeBurgerBtn = document.getElementById('modeBurgerBtn');
+const burgerChefApp = document.getElementById('burgerChefApp');
+const bcNewOrderBtn = document.getElementById('bcNewOrderBtn');
+const bcSpeakOrderBtn = document.getElementById('bcSpeakOrderBtn');
+const bcOrderText = document.getElementById('bcOrderText');
+const bcBurgerStack = document.getElementById('bcBurgerStack');
+const bcIngredientsGrid = document.getElementById('bcIngredientsGrid');
+const bcServeBtn = document.getElementById('bcServeBtn');
+const bcResultText = document.getElementById('bcResultText');
+const burgerHearts = document.getElementById('burgerHearts');
+
+let isBurgerChefMode = false;
+let bcCurrentOrder = [];
+let bcCurrentBurger = [];
+let bcLives = 3;
+
+if (modeBurgerBtn) {
+    modeBurgerBtn.addEventListener('click', () => {
+        clearAllModes();
+        isBurgerChefMode = true;
+        modeBurgerBtn.classList.add('active');
+        burgerChefApp.style.display = 'block';
+
+        if (currentCategory !== 'hamburger') {
+            alert('โหมดนี้ออกแบบมาเพื่อคำศัพท์หมวด Hamburger หากคุณเล่นในหมวดอื่น อาจจะรู้สึกแปลกๆ เล็กน้อยครับ 🍔');
+        }
+
+        startBurgerChefGame();
+    });
+}
+
+function startBurgerChefGame() {
+    bcLives = 3;
+    updateBcLives();
+    renderBcTray();
+    generateNewOrder();
+}
+
+function updateBcLives() {
+    if (!burgerHearts) return;
+    let heartsHtml = '';
+    for (let i = 0; i < 3; i++) {
+        heartsHtml += i < bcLives ? '❤️' : '🖤';
+    }
+    burgerHearts.innerHTML = heartsHtml;
+}
+
+function renderBcTray() {
+    if (!bcIngredientsGrid) return;
+    bcIngredientsGrid.innerHTML = '';
+    
+    // Only pick words that make sense to be placed on a burger if we're in hamburger mode
+    // We'll exclude generic terms like 'Cashier', 'Menu', 'Tray' etc based on their id
+    let validItems = baseDeck;
+    if (currentCategory === 'hamburger') {
+        validItems = baseDeck.filter(item => item.id <= 14); // Assuming 1-14 are ingredients
+    }
+
+    validItems.forEach(item => {
+        const imgPath = `images/${currentCategory}/${item.id}.png`;
+        const div = document.createElement('div');
+        div.className = 'bc-tray-item';
+        div.innerHTML = `
+            <img src="${imgPath}" alt="${item.en}">
+            <span>${item.en}</span>
+        `;
+        div.addEventListener('click', () => addIngredientToBurger(item));
+        bcIngredientsGrid.appendChild(div);
+    });
+}
+
+function addIngredientToBurger(item) {
+    if (bcCurrentBurger.length > 8) {
+        alert("เบอร์เกอร์สูงเกินไปแล้ว!");
+        return;
+    }
+    bcCurrentBurger.push(item);
+    renderBurgerStack();
+}
+
+function renderBurgerStack() {
+    if (!bcBurgerStack) return;
+    // Keep bottom bun
+    bcBurgerStack.innerHTML = '<img src="images/hamburger/8.png" alt="Bottom Bun" class="bc-ingredient bc-bun-bottom">';
+    
+    // Add ingredients
+    bcCurrentBurger.forEach((item, index) => {
+        const imgPath = `images/${currentCategory}/${item.id}.png`;
+        const img = document.createElement('img');
+        img.src = imgPath;
+        img.className = 'bc-ingredient';
+        img.style.transform = `rotate(${(Math.random() - 0.5) * 10}deg)`;
+        img.style.zIndex = index + 1;
+        bcBurgerStack.appendChild(img);
+    });
+}
+
+function generateNewOrder() {
+    bcCurrentBurger = [];
+    renderBurgerStack();
+    if (bcResultText) bcResultText.innerText = '';
+    
+    let validItems = baseDeck;
+    if (currentCategory === 'hamburger') {
+        validItems = baseDeck.filter(item => item.id <= 14 && item.id !== 8); // exclude bottom bun
+    }
+
+    const numIngredients = Math.floor(Math.random() * 3) + 2;
+    const shuffled = shuffleArray([...validItems]);
+    bcCurrentOrder = shuffled.slice(0, numIngredients);
+    
+    let orderString = "I want ";
+    if (bcCurrentOrder.length === 2) {
+        orderString += `${bcCurrentOrder[0].en} and ${bcCurrentOrder[1].en}.`;
+    } else {
+        const names = bcCurrentOrder.map(item => item.en);
+        const last = names.pop();
+        orderString += `${names.join(', ')}, and ${last}.`;
+    }
+    
+    if (bcOrderText) bcOrderText.innerText = orderString;
+    speakWord(orderString);
+}
+
+if (bcNewOrderBtn) {
+    bcNewOrderBtn.addEventListener('click', generateNewOrder);
+}
+
+if (bcSpeakOrderBtn) {
+    bcSpeakOrderBtn.addEventListener('click', () => {
+        if (bcOrderText && bcOrderText.innerText) {
+            speakWord(bcOrderText.innerText);
+        }
+    });
+}
+
+if (bcServeBtn) {
+    bcServeBtn.addEventListener('click', () => {
+        if (bcCurrentOrder.length === 0) return;
+        
+        const orderIds = bcCurrentOrder.map(item => item.id).sort();
+        const burgerIds = bcCurrentBurger.map(item => item.id).sort();
+        
+        const isCorrect = orderIds.length === burgerIds.length && orderIds.every((val, index) => val === burgerIds[index]);
+        
+        if (isCorrect) {
+            if (bcResultText) {
+                bcResultText.style.color = '#10B981';
+                bcResultText.innerText = '✅ Perfect! Here is your burger.';
+            }
+            speakWord('Perfect! Thank you.');
+            
+            const topBun = document.createElement('img');
+            topBun.src = 'images/hamburger/8.png'; 
+            topBun.className = 'bc-ingredient';
+            topBun.style.zIndex = 100;
+            if (bcBurgerStack) bcBurgerStack.appendChild(topBun);
+            
+            setTimeout(generateNewOrder, 3000);
+        } else {
+            if (bcResultText) {
+                bcResultText.style.color = '#EF4444';
+                bcResultText.innerText = '❌ Wrong order! Try again.';
+            }
+            speakWord('Oh no, this is not what I ordered.');
+            bcLives--;
+            updateBcLives();
+            if (bcLives <= 0) {
+                setTimeout(() => {
+                    alert('Game Over! The customer is angry. Starting a new game.');
+                    startBurgerChefGame();
+                }, 1500);
+            } else {
+                bcCurrentBurger = [];
+                renderBurgerStack();
+            }
+        }
+    });
+}
+
+// Update restoreMainUI to handle burger chef mode
+if (typeof restoreMainUI !== 'undefined') {
+    const originalRestoreMainUI4 = restoreMainUI;
+    restoreMainUI = function () {
+        isBurgerChefMode = false;
+        if (typeof burgerChefApp !== 'undefined' && burgerChefApp) {
+            burgerChefApp.style.display = 'none';
+        }
+        originalRestoreMainUI4();
+    };
 }
 
 // Start
