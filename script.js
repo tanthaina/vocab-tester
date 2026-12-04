@@ -532,7 +532,11 @@ revealBtn.addEventListener('click', flipCard);
 
 let touchStartX = 0;
 let touchStartY = 0;
+let touchLastX = 0;
+let touchLastY = 0;
+let isHorizontalSwipe = false;
 let ignoreNextCardClick = false;
+const flashcardContainer = document.querySelector('.flashcard-container');
 
 flashcard.addEventListener('click', () => {
     if (ignoreNextCardClick) {
@@ -542,18 +546,12 @@ flashcard.addEventListener('click', () => {
     flipCard();
 });
 
-flashcard.addEventListener('touchstart', (e) => {
-    if (!isImageMode || e.touches.length !== 1) return;
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-}, { passive: true });
+function handleCardSwipeEnd() {
+    if (!isImageMode) return;
+    const dx = touchLastX - touchStartX;
+    const dy = touchLastY - touchStartY;
 
-flashcard.addEventListener('touchend', (e) => {
-    if (!isImageMode || e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-
-    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy)) {
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
         ignoreNextCardClick = true;
         setTimeout(() => { ignoreNextCardClick = false; }, 350);
         if (dx < 0) {
@@ -562,7 +560,42 @@ flashcard.addEventListener('touchend', (e) => {
             prevCard();
         }
     }
-}, { passive: true });
+    isHorizontalSwipe = false;
+}
+
+if (flashcardContainer) {
+    flashcardContainer.addEventListener('touchstart', (e) => {
+        if (!isImageMode || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchLastX = touchStartX;
+        touchLastY = touchStartY;
+        isHorizontalSwipe = false;
+    }, { passive: true });
+
+    flashcardContainer.addEventListener('touchmove', (e) => {
+        if (!isImageMode || e.touches.length !== 1) return;
+        touchLastX = e.touches[0].clientX;
+        touchLastY = e.touches[0].clientY;
+        const dx = touchLastX - touchStartX;
+        const dy = touchLastY - touchStartY;
+
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+            isHorizontalSwipe = true;
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    flashcardContainer.addEventListener('touchend', () => {
+        handleCardSwipeEnd();
+    }, { passive: true });
+
+    flashcardContainer.addEventListener('touchcancel', () => {
+        if (isHorizontalSwipe) {
+            handleCardSwipeEnd();
+        }
+    }, { passive: true });
+}
 
 document.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
