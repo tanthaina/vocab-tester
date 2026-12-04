@@ -529,7 +529,40 @@ shuffleBtn.addEventListener('click', () => {
 prevBtn.addEventListener('click', prevCard);
 nextBtn.addEventListener('click', nextCard);
 revealBtn.addEventListener('click', flipCard);
-flashcard.addEventListener('click', flipCard);
+
+let touchStartX = 0;
+let touchStartY = 0;
+let ignoreNextCardClick = false;
+
+flashcard.addEventListener('click', () => {
+    if (ignoreNextCardClick) {
+        ignoreNextCardClick = false;
+        return;
+    }
+    flipCard();
+});
+
+flashcard.addEventListener('touchstart', (e) => {
+    if (!isImageMode || e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+}, { passive: true });
+
+flashcard.addEventListener('touchend', (e) => {
+    if (!isImageMode || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy)) {
+        ignoreNextCardClick = true;
+        setTimeout(() => { ignoreNextCardClick = false; }, 350);
+        if (dx < 0) {
+            nextCard();
+        } else {
+            prevCard();
+        }
+    }
+}, { passive: true });
 
 document.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
